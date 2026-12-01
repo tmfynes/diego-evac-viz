@@ -1,0 +1,15 @@
+---
+applications:
+- name: diego-evac-capi
+  host: diego-evac-capi
+  memory: 256M
+  disk_quota: 1G
+  stack: cflinuxfs4
+  buildpacks:
+  - python_buildpack
+  services:
+  - cf-api
+  env:
+    PYTHONUNBUFFERED: "1"
+    DIEGO_EVAC_MODE: capi
+    DEMO: "0"

@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from flask import Flask, Response, jsonify, request, send_from_directory
 
 from collector import BoshCollector, DemoCollector
+from capi_collector import CapiCollector, load_cf_api_creds
 
 PORT = int(os.environ.get("PORT", "8080"))
 EVAC_STICKY_SECONDS = 10
@@ -25,6 +26,8 @@ def _now_iso():
 def choose_mode():
     if os.environ.get("DEMO") == "1":
         return "demo"
+    if os.environ.get("DIEGO_EVAC_MODE") == "capi" or load_cf_api_creds():
+        return "capi"
     if os.environ.get("DIEGO_EVAC_MODE") == "bosh" and all(
         os.environ.get(v) for v in ("BOSH_ENVIRONMENT", "BOSH_CLIENT", "BOSH_CLIENT_SECRET")
     ):
@@ -112,7 +115,7 @@ class Poller:
 
         for l in raw["lrps"]:
             st = l.get("state")
-            if st not in ("RUNNING", "CLAIMED") or not l.get("cell"):
+            if st not in ("RUNNING", "CLAIMED", "STARTING") or not l.get("cell"):
                 continue
             key = (l["pg"], l["idx"])
             prev = self.last_running.get(key)
@@ -171,8 +174,16 @@ class Poller:
 
 
 MODE = choose_mode()
-collector = DemoCollector() if MODE == "demo" else BoshCollector()
-poller = Poller(collector, interval=2 if MODE == "demo" else 3)
+if MODE == "demo":
+    collector = DemoCollector()
+    interval = 2
+elif MODE == "capi":
+    collector = CapiCollector()
+    interval = 6
+else:
+    collector = BoshCollector()
+    interval = 3
+poller = Poller(collector, interval=interval)
 poller.start()
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")

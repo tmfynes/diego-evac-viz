@@ -11,6 +11,11 @@ Two UIs share one Flask app and `/api/snapshot` stream:
 | **Track map** (newer) | `/` | WOPR-style cell silos, evacuation arcs, STARTING counts |
 | **Classic columns** | `/classic` | Per-cell instance chips and a move log |
 
+Hosted on basement:
+
+- DEMO (fixture): https://diego-evac-viz.homelab1.fynesy.com/
+- CAPI-only (no SSH): https://diego-evac-capi.homelab1.fynesy.com/ — UPS `cf-api`
+
 ## Run: DEMO mode
 
 No BOSH/CF access required — replays `fixtures/bbs-snapshot.json` and
@@ -63,6 +68,30 @@ the last good snapshot with `"error"` set rather than crashing.
 If `DIEGO_EVAC_MODE=bosh` is set but the BOSH env vars aren't present,
 the app falls back to DEMO mode automatically so it always starts up
 with *something* working.
+
+## Run: CAPI mode (`cf curl` equivalent, no SSH)
+
+Uses Cloud Controller process stats only. Cells are instance `host` IPs.
+`STARTING` is CAPI instance state (not Diego `CLAIMED`). Bind a UPS named
+`cf-api`:
+
+```json
+{
+  "api": "https://api.example.com",
+  "login": "https://login.example.com",
+  "username": "admin",
+  "password": "...",
+  "skip_ssl_validation": true
+}
+```
+
+```
+cf cups cf-api -p cf-api.json
+cf push -f manifest-capi.yml
+```
+
+`DIEGO_EVAC_MODE=capi` (and `DEMO=0`). Locally, `CF_API` / `CF_USERNAME` /
+`CF_PASSWORD` work without VCAP.
 
 ## Portable access: OM SSH vs BOSH director vs BBS mTLS
 

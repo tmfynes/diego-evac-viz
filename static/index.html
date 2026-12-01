@@ -48,6 +48,7 @@
   }
   .badge.err { color: var(--red); border-color: var(--red); }
   .badge.bosh { color: var(--amber); border-color: var(--amber-dim); }
+  .badge.capi { color: #5cf; border-color: #247; }
   #counts, #age { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.04em; }
   #counts b { color: var(--phos); font-weight: 400; }
   header a { color: var(--amber); font-size: 0.68rem; text-decoration: none; letter-spacing: 0.08em; }
@@ -265,7 +266,7 @@
   function startingOn(snap, cellId) {
     var n = 0;
     (snap.lrps || []).forEach(function (l) {
-      if (l.cell === cellId && l.state === 'CLAIMED') n++;
+      if (l.cell === cellId && (l.state === 'CLAIMED' || l.state === 'STARTING')) n++;
     });
     (snap.cells || []).forEach(function (c) {
       if (c.id === cellId && (c.n_starting || 0) > n) n = c.n_starting;
@@ -378,7 +379,7 @@
 
     var byState = { RUNNING: 0, CRASHED: 0, UNCLAIMED: 0, CLAIMED: 0 };
     (snap.lrps || []).forEach(function (l) { byState[l.state] = (byState[l.state] || 0) + 1; });
-    countsEl.innerHTML = 'RUNNING <b>' + byState.RUNNING + '</b> · STARTING <b>' + (byState.CLAIMED || 0) + '</b> · UNCLAIMED <b>' + byState.UNCLAIMED + '</b> · CRASHED <b>' + byState.CRASHED + '</b>';
+    countsEl.innerHTML = 'RUNNING <b>' + byState.RUNNING + '</b> · STARTING <b>' + ((byState.CLAIMED || 0) + (byState.STARTING || 0)) + '</b> · UNCLAIMED <b>' + byState.UNCLAIMED + '</b> · CRASHED <b>' + byState.CRASHED + '</b>';
 
     cellLabels = {};
     (snap.cells || []).forEach(function (c) {
