@@ -158,7 +158,7 @@
           '<div class="col-head">' +
             '<div class="name">' + esc(c.bosh_instance || col.id.slice(0, 8)) + '</div>' +
             '<div class="ip">' + esc(c.ip || '') + (c.az ? (' · AZ ' + esc(c.az)) : '') + '</div>' +
-            '<div class="stemcell">' + esc(c.stemcell || '') + '</div>' +
+            '<div class="stemcell">' + esc(c.stemcell || (c.stack ? ('stack ' + c.stack) : '')) + '</div>' +
             '<div class="running-n">' + c.n_running + ' running' + (c.n_other ? (' · ' + c.n_other + ' other') : '') +
               (!c.present ? ' · gone' : '') + '</div>' +
             (c.evacuating ? '<span class="draining-badge">draining</span>' : '') +

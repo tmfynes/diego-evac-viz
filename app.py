@@ -90,6 +90,8 @@ class Poller:
                 kc["stemcell"] = c["stemcell"]
             if c.get("az"):
                 kc["az"] = c["az"]
+            if c.get("stack"):
+                kc["stack"] = c["stack"]
             kc["present"] = True
             kc["n_running"] = c.get("n_running", 0)
             kc["n_starting"] = c.get("n_starting", 0)
@@ -145,6 +147,7 @@ class Poller:
                     "ip": kc.get("ip"),
                     "bosh_instance": kc.get("bosh_instance"),
                     "stemcell": kc.get("stemcell"),
+                    "stack": kc.get("stack"),
                     "az": kc.get("az"),
                     "present": kc.get("present", False),
                     "evacuating": kc.get("evac_until", 0) > now,

@@ -302,7 +302,7 @@
           startNum +
           '<div class="name">' + esc(c.bosh_instance || c.id) + '</div>' +
           '<div class="meta">AZ ' + esc(c.az || '?') + (c.ip ? ' · ' + esc(c.ip) : '') + (c.present ? '' : ' · GONE') + '</div>' +
-          '<div class="meta">' + esc(shortStem(c.stemcell) || 'stemcell ?') + '</div>' +
+          '<div class="meta">' + esc(c.stemcell ? shortStem(c.stemcell) : (c.stack ? ('stack ' + c.stack) : 'stemcell ?')) + '</div>' +
           '<div class="n">' + (c.n_running || 0) + ' RUNNING' + (starting ? ' · ' + starting + ' STARTING' : '') + '</div>' +
           remain + inv +
         '</div>';

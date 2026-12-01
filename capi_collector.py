@@ -13,6 +13,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 
@@ -203,6 +204,7 @@ class CapiCollector:
                 "org": space.get("org"),
                 "space": space.get("name"),
                 "proc": p.get("type") or "web",
+                "stack": ((app.get("lifecycle") or {}).get("data") or {}).get("stack"),
             }
             jobs.append(p["guid"])
 
@@ -231,10 +233,12 @@ class CapiCollector:
                             "space": info["space"],
                             "proc": info["proc"],
                             "addr": host,
+                            "stack": info.get("stack"),
                         }
                     )
 
         cell_counts = {}
+        cell_stacks = {}
         for a in lrps:
             cid = a.get("cell") or ""
             if not cid:
@@ -247,15 +251,20 @@ class CapiCollector:
                 counts["starting"] += 1
             else:
                 counts["other"] += 1
+            if a.get("stack"):
+                cell_stacks.setdefault(cid, Counter())[a["stack"]] += 1
 
         cells = []
         for cid, counts in cell_counts.items():
+            stacks = cell_stacks.get(cid) or Counter()
+            stack = stacks.most_common(1)[0][0] if stacks else None
             cells.append(
                 {
                     "id": cid,
                     "ip": cid,
                     "bosh_instance": cid,
                     "stemcell": None,
+                    "stack": stack,
                     "az": None,
                     "present": True,
                     "evacuating": None,
