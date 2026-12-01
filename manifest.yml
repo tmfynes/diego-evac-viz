@@ -1,0 +1,12 @@
+---
+applications:
+- name: diego-evac-viz
+  host: diego-evac-viz
+  memory: 256M
+  disk_quota: 1G
+  stack: cflinuxfs4
+  buildpacks:
+  - python_buildpack
+  env:
+    PYTHONUNBUFFERED: "1"
+    DEMO: "1"

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>diego-evac-viz · classic</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #121722;
+    --panel-2: #0e1420;
+    --border: #232c3d;
+    --text: #d7dce4;
+    --muted: #7b8698;
+    --running: #22c55e;
+    --crashed: #ef4444;
+    --unclaimed: #6b7280;
+    --claimed: #eab308;
+    --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+  }
+  header {
+    display: flex; align-items: center; gap: 1.25rem;
+    padding: 0.75rem 1rem; background: var(--panel); border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 10; flex-wrap: wrap;
+  }
+  header h1 { font-size: 1rem; margin: 0; font-weight: 600; letter-spacing: 0.02em; }
+  header a { color: #93c5fd; font-size: 0.78rem; }
+  .badge {
+    display: inline-flex; align-items: center; padding: 0.15rem 0.55rem; border-radius: 999px;
+    font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .badge.demo { background: #1e3a8a; color: #93c5fd; }
+  .badge.bosh { background: #14532d; color: #86efac; }
+  .badge.err { background: #7f1d1d; color: #fecaca; }
+  .counts { display: flex; gap: 0.9rem; font-size: 0.78rem; color: var(--muted); }
+  .counts b { color: var(--text); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.3rem; }
+  .dot.RUNNING { background: var(--running); }
+  .dot.CRASHED { background: var(--crashed); }
+  .dot.UNCLAIMED { background: var(--unclaimed); }
+  .dot.CLAIMED { background: var(--claimed); }
+  #age { margin-left: auto; font-size: 0.75rem; color: var(--muted); }
+  main { display: flex; height: calc(100vh - 53px); }
+  #board {
+    flex: 1 1 auto; display: flex; gap: 0.6rem; padding: 0.75rem;
+    overflow-x: auto; align-items: flex-start;
+  }
+  .col {
+    flex: 0 0 220px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    display: flex; flex-direction: column; max-height: 100%;
+  }
+  .col.draining { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber) inset; }
+  .col.absent { opacity: 0.55; }
+  .col-head { padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--border); }
+  .col-head .name { font-weight: 600; font-size: 0.85rem; }
+  .col-head .ip { color: var(--muted); font-size: 0.72rem; }
+  .col-head .stemcell { color: var(--muted); font-size: 0.68rem; }
+  .col-head .running-n { font-size: 0.72rem; color: var(--muted); margin-top: 0.15rem; }
+  .draining-badge {
+    display: inline-block; margin-top: 0.3rem; font-size: 0.65rem; font-weight: 700;
+    letter-spacing: 0.06em; color: #1c1300; background: var(--amber); padding: 0.1rem 0.4rem;
+    border-radius: 4px; animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+  .chips { padding: 0.5rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 auto; }
+  .chip {
+    padding: 0.3rem 0.45rem; border-radius: 5px; font-size: 0.72rem; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; border-left: 3px solid transparent;
+  }
+  .chip.RUNNING { background: rgba(34,197,94,0.12); border-left-color: var(--running); }
+  .chip.CRASHED { background: rgba(239,68,68,0.12); border-left-color: var(--crashed); }
+  .chip.UNCLAIMED { background: rgba(107,114,128,0.16); border-left-color: var(--unclaimed); }
+  .chip.CLAIMED { background: rgba(234,179,8,0.14); border-left-color: var(--claimed); }
+  #moves {
+    flex: 0 0 300px; background: var(--panel-2); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+  }
+  #moves h2 {
+    font-size: 0.8rem; margin: 0; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--border);
+    color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  #move-log { overflow-y: auto; flex: 1 1 auto; padding: 0.4rem 0.5rem; }
+  .move {
+    padding: 0.4rem 0.5rem; margin-bottom: 0.3rem; border-radius: 6px; background: var(--panel);
+    font-size: 0.72rem; border: 1px solid var(--border);
+  }
+  .move .t { color: var(--muted); font-size: 0.65rem; }
+  .move .path { color: var(--text); }
+  .move .path .arrow { color: var(--amber); margin: 0 0.25rem; }
+  .empty-hint { color: var(--muted); font-size: 0.75rem; padding: 0.5rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>diego-evac-viz · classic</h1>
+  <a href="/">track map</a>
+  <span id="mode-badge" class="badge demo">demo</span>
+  <div class="counts" id="counts"></div>
+  <span id="age">—</span>
+</header>
+<main>
+  <div id="board"></div>
+  <div id="moves">
+    <h2>move log</h2>
+    <div id="move-log"><div class="empty-hint">no moves yet</div></div>
+  </div>
+</main>
+<script>
+(function () {
+  var boardEl = document.getElementById('board');
+  var movesEl = document.getElementById('move-log');
+  var countsEl = document.getElementById('counts');
+  var modeBadge = document.getElementById('mode-badge');
+  var ageEl = document.getElementById('age');
+  var lastFetch = 0;
+  var cellLabels = {};
+  function esc(s) {
+    return (s == null ? '' : String(s)).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function cellLabel(id) {
+    return cellLabels[id] || (id ? id.slice(0, 8) : 'unassigned');
+  }
+  function render(snap) {
+    lastFetch = Date.now();
+    modeBadge.textContent = snap.error ? (snap.mode + ' · error') : snap.mode;
+    modeBadge.className = 'badge ' + (snap.error ? 'err' : (snap.mode === 'bosh' ? 'bosh' : 'demo'));
+    var byState = { RUNNING: 0, CRASHED: 0, UNCLAIMED: 0, CLAIMED: 0 };
+    (snap.lrps || []).forEach(function (l) { byState[l.state] = (byState[l.state] || 0) + 1; });
+    countsEl.innerHTML = Object.keys(byState).map(function (s) {
+      return '<span><span class="dot ' + s + '"></span>' + s + ' <b>' + byState[s] + '</b></span>';
+    }).join('');
+    cellLabels = {};
+    (snap.cells || []).forEach(function (c) {
+      cellLabels[c.id] = c.bosh_instance || (c.id ? c.id.slice(0, 8) : '?');
+    });
+    var byCell = {};
+    (snap.lrps || []).forEach(function (l) {
+      var key = l.cell || '';
+      (byCell[key] = byCell[key] || []).push(l);
+    });
+    var cols = (snap.cells || []).map(function (c) {
+      return { id: c.id, meta: c, chips: byCell[c.id] || [] };
+    });
+    cols.push({ id: '', meta: null, chips: byCell[''] || [] });
+    boardEl.innerHTML = cols.map(function (col) {
+      var c = col.meta;
+      var head;
+      if (c) {
+        head =
+          '<div class="col-head">' +
+            '<div class="name">' + esc(c.bosh_instance || col.id.slice(0, 8)) + '</div>' +
+            '<div class="ip">' + esc(c.ip || '') + (c.az ? (' · AZ ' + esc(c.az)) : '') + '</div>' +
+            '<div class="stemcell">' + esc(c.stemcell || '') + '</div>' +
+            '<div class="running-n">' + c.n_running + ' running' + (c.n_other ? (' · ' + c.n_other + ' other') : '') +
+              (!c.present ? ' · gone' : '') + '</div>' +
+            (c.evacuating ? '<span class="draining-badge">draining</span>' : '') +
+          '</div>';
+      } else {
+        head = '<div class="col-head"><div class="name">unassigned</div><div class="ip">no cell</div></div>';
+      }
+      var classes = 'col' + (c && c.evacuating ? ' draining' : '') + (c && !c.present ? ' absent' : '');
+      var chips = col.chips.map(function (l) {
+        var label = esc(l.org || '?') + '/' + esc(l.space || '?') + '/' + esc(l.app || '?') + ' #' + l.idx;
+        return '<div class="chip ' + l.state + '" title="' + esc(label) + '">' + label + '</div>';
+      }).join('') || '<div class="empty-hint">empty</div>';
+      return '<div class="' + classes + '">' + head + '<div class="chips">' + chips + '</div></div>';
+    }).join('');
+    var moves = snap.moves || [];
+    movesEl.innerHTML = moves.length ? moves.map(function (m) {
+      var app = esc(m.org || '?') + '/' + esc(m.space || '?') + '/' + esc(m.app || '?');
+      var t = m.ts ? m.ts.slice(11, 19) : '';
+      return '<div class="move"><div class="t">' + t + '</div><div class="path">' + app + ' #' + m.idx +
+        '<span class="arrow">&rarr;</span>' + esc(cellLabel(m.from_cell)) +
+        '<span class="arrow">&rarr;</span>' + esc(cellLabel(m.to_cell)) + '</div></div>';
+    }).join('') : '<div class="empty-hint">no moves yet</div>';
+  }
+  setInterval(function () {
+    if (!lastFetch) return;
+    ageEl.textContent = 'updated ' + Math.round((Date.now() - lastFetch) / 1000) + 's ago';
+  }, 1000);
+  function fetchSnapshot() {
+    fetch('/api/snapshot').then(function (r) { return r.json(); }).then(render).catch(function () {});
+  }
+  var usingSSE = false;
+  if (window.EventSource) {
+    try {
+      var es = new EventSource('/api/stream');
+      es.addEventListener('snapshot', function (ev) { usingSSE = true; render(JSON.parse(ev.data)); });
+      es.onerror = function () { usingSSE = false; es.close(); startPollingFallback(); };
+    } catch (e) { startPollingFallback(); }
+  } else { startPollingFallback(); }
+  var pollHandle = null;
+  function startPollingFallback() {
+    if (pollHandle) return;
+    fetchSnapshot();
+    pollHandle = setInterval(fetchSnapshot, 2000);
+  }
+  setTimeout(function () { if (!usingSSE) startPollingFallback(); }, 4000);
+})();
+</script>
+</body>
+</html>

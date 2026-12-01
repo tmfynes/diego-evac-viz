@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>diego-evac-viz</title>
+<style>
+  :root {
+    --phos: #3dff6a;
+    --phos-dim: #1a7a38;
+    --amber: #ffb000;
+    --amber-dim: #7a5200;
+    --red: #ff4d3a;
+    --text: #c8ffd4;
+    --muted: #4e8a5c;
+    --panel: rgba(0, 12, 4, 0.82);
+    --grid: rgba(40, 255, 90, 0.09);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: #000; color: var(--text);
+    font-family: "Share Tech Mono", "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+    overflow: hidden;
+  }
+  body::before {
+    content: "";
+    pointer-events: none;
+    position: fixed; inset: 0; z-index: 40;
+    background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0 1px, transparent 1px 3px),
+      radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.55) 100%);
+  }
+  header {
+    position: relative; z-index: 5;
+    display: flex; align-items: baseline; gap: 1.2rem; flex-wrap: wrap;
+    padding: 0.55rem 0.9rem 0.4rem;
+    border-bottom: 1px solid var(--phos-dim);
+    background: var(--panel);
+    letter-spacing: 0.08em;
+  }
+  header h1 {
+    margin: 0; font-size: 0.92rem; font-weight: 400; color: var(--phos);
+    text-shadow: 0 0 8px var(--phos);
+  }
+  .badge {
+    font-size: 0.68rem; border: 1px solid var(--phos-dim); padding: 0.1rem 0.45rem;
+    color: var(--phos);
+  }
+  .badge.err { color: var(--red); border-color: var(--red); }
+  .badge.bosh { color: var(--amber); border-color: var(--amber-dim); }
+  #counts, #age { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.04em; }
+  #counts b { color: var(--phos); font-weight: 400; }
+  header a { color: var(--amber); font-size: 0.68rem; text-decoration: none; letter-spacing: 0.08em; }
+  header a:hover { color: var(--phos); }
+
+  #stage {
+    position: relative;
+    height: calc(100vh - 42px);
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+      radial-gradient(ellipse at 50% 55%, #04180a 0%, #010302 70%);
+    background-size: 48px 48px, 48px 48px, auto;
+  }
+  #arcs {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 2;
+  }
+  .arc {
+    fill: none;
+    stroke: var(--amber);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 4px var(--amber));
+  }
+  .arc.done { stroke: var(--phos); filter: drop-shadow(0 0 3px var(--phos)); }
+  #nodes { position: absolute; inset: 0; z-index: 3; }
+  .silo {
+    position: absolute;
+    width: 196px;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--phos-dim);
+    background: rgba(0, 20, 6, 0.92);
+    padding: 0.45rem 0.55rem 0.5rem;
+    z-index: 3;
+  }
+  .silo:hover {
+    z-index: 20;
+    width: 280px;
+    box-shadow: 0 0 22px rgba(61,255,106,0.25);
+  }
+  .silo .name { color: var(--phos); font-size: 0.78rem; word-break: break-all; }
+  .silo .meta { color: var(--muted); font-size: 0.62rem; margin-top: 0.15rem; }
+  .silo .n { color: var(--text); font-size: 0.7rem; margin-top: 0.2rem; }
+  .inventory {
+    display: none;
+    margin-top: 0.4rem;
+    max-height: 12rem;
+    overflow: auto;
+    font-size: 0.58rem;
+    color: var(--text);
+    line-height: 1.35;
+    border-top: 1px solid var(--phos-dim);
+    padding-top: 0.35rem;
+  }
+  .silo:hover .inventory, .silo.draining .inventory { display: block; }
+  .inventory .st { color: var(--muted); }
+  .silo.draining {
+    border-color: var(--amber);
+    box-shadow: 0 0 18px rgba(255,176,0,0.35), inset 0 0 12px rgba(255,176,0,0.08);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  .silo.draining .name { color: var(--amber); text-shadow: 0 0 8px var(--amber); }
+  .silo.absent { opacity: 0.4; border-style: dashed; }
+  .silo.hit { box-shadow: 0 0 16px rgba(61,255,106,0.45); }
+  .silo.inflight { border-color: #446; background: rgba(8,8,16,0.85); }
+  .silo.inflight .name { color: #9ab; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.72; } }
+  .silo.receiving {
+    border-color: #5cf;
+    box-shadow: 0 0 22px rgba(80, 220, 255, 0.55), inset 0 0 14px rgba(80, 220, 255, 0.12);
+    outline: 2px solid #5cf;
+  }
+  .start-num {
+    position: absolute;
+    right: -14px;
+    top: -14px;
+    min-width: 42px;
+    height: 42px;
+    padding: 0 8px;
+    border-radius: 21px;
+    background: #5cf;
+    color: #021018;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 18px #5cf;
+    z-index: 6;
+  }
+  .start-num small {
+    font-size: 0.48rem;
+    letter-spacing: 0.08em;
+    margin-left: 3px;
+    font-weight: 600;
+  }
+  .start-tag {
+    display: none;
+  }
+  .evac-tag {
+    display: inline-block; margin-top: 0.25rem;
+    font-size: 0.6rem; letter-spacing: 0.12em; color: #140800;
+    background: var(--amber); padding: 0.08rem 0.35rem;
+  }
+  .remain {
+    margin-top: 0.35rem; max-height: 7.5rem; overflow: auto;
+    font-size: 0.58rem; color: var(--amber); line-height: 1.35;
+  }
+  .remain div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  #ticker {
+    position: absolute; right: 0; top: 0; bottom: 0; width: 280px; z-index: 4;
+    border-left: 1px solid var(--phos-dim);
+    background: var(--panel);
+    display: flex; flex-direction: column;
+  }
+  #ticker h2 {
+    margin: 0; padding: 0.55rem 0.7rem; font-size: 0.68rem; font-weight: 400;
+    letter-spacing: 0.14em; color: var(--amber); border-bottom: 1px solid var(--phos-dim);
+  }
+  #move-log { flex: 1; overflow: auto; padding: 0.4rem 0.55rem; }
+  .move {
+    font-size: 0.65rem; padding: 0.35rem 0; border-bottom: 1px solid rgba(61,255,106,0.12);
+  }
+  .move .t { color: var(--muted); font-size: 0.58rem; }
+  .move .path { color: var(--amber); }
+  .empty-hint { color: var(--muted); font-size: 0.7rem; padding: 0.4rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DIEGO EVACUATION TRACK</h1>
+  <a href="/classic">classic columns</a>
+  <span id="mode-badge" class="badge demo">demo</span>
+  <div class="counts" id="counts"></div>
+  <span id="age">—</span>
+</header>
+<div id="stage">
+  <svg id="arcs" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="nodes"></div>
+  <aside id="ticker">
+    <h2>TRAJECTORIES</h2>
+    <div id="move-log"><div class="empty-hint">awaiting evacuation</div></div>
+  </aside>
+</div>
+<script>
+(function () {
+  var nodesEl = document.getElementById('nodes');
+  var arcsEl = document.getElementById('arcs');
+  var movesEl = document.getElementById('move-log');
+  var countsEl = document.getElementById('counts');
+  var modeBadge = document.getElementById('mode-badge');
+  var ageEl = document.getElementById('age');
+  var stageEl = document.getElementById('stage');
+
+  var lastFetch = 0;
+  var cellLabels = {};
+  var seenMoves = {};
+  var lastSnap = null;
+  var primed = false;
+
+  function esc(s) {
+    return (s == null ? '' : String(s)).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function cellLabel(id) {
+    return cellLabels[id] || (id ? id.slice(0, 8) : 'IN-FLIGHT');
+  }
+  function shortStem(s) {
+    if (!s) return '';
+    var ver = s.indexOf('/') >= 0 ? s.slice(s.lastIndexOf('/') + 1) : s;
+    if (s.indexOf('jammy') >= 0) return 'jammy/' + ver;
+    if (s.indexOf('windows') >= 0) return 'windows/' + ver;
+    return s.length > 28 ? ver : s;
+  }
+  function shortInst(inst) {
+    if (!inst) return 'cell';
+    return inst;
+  }
+  function moveKey(m) {
+    return [m.ts, m.from_cell, m.to_cell, m.from_inst, m.to_inst, m.app, m.idx].join('|');
+  }
+  function cssEsc(id) {
+    if (window.CSS && CSS.escape) return CSS.escape(id || '');
+    return String(id || '').replace(/[^a-zA-Z0-9_-]/g, '\\$&');
+  }
+
+  function layoutCells(cells) {
+    var linux = [];
+    var extra = [];
+    (cells || []).forEach(function (c) {
+      if ((c.bosh_instance || '').indexOf('compute/') === 0) linux.push(c);
+      else extra.push(c);
+    });
+    linux.sort(function (a, b) { return (a.ip || '').localeCompare(b.ip || ''); });
+    var list = linux.concat(extra);
+    var w = Math.max(200, stageEl.clientWidth - 280);
+    var h = Math.max(200, stageEl.clientHeight);
+    var n = Math.max(list.length, 1);
+    var cx = w * 0.48, cy = h * 0.52;
+    var rx = Math.min(w, h) * 0.36;
+    var ry = Math.min(w, h) * 0.30;
+    var pos = {};
+    list.forEach(function (c, i) {
+      var ang = -Math.PI / 2 + (2 * Math.PI * i) / n;
+      pos[c.id] = { x: cx + rx * Math.cos(ang), y: cy + ry * Math.sin(ang) };
+    });
+    pos[''] = { x: cx, y: cy };
+    return { pos: pos, order: list };
+  }
+
+  function startingOn(snap, cellId) {
+    var n = 0;
+    (snap.lrps || []).forEach(function (l) {
+      if (l.cell === cellId && l.state === 'CLAIMED') n++;
+    });
+    (snap.cells || []).forEach(function (c) {
+      if (c.id === cellId && (c.n_starting || 0) > n) n = c.n_starting;
+    });
+    return n;
+  }
+
+  function renderSilos(snap, layout) {
+    var byCell = {};
+    (snap.lrps || []).forEach(function (l) {
+      var key = l.cell || '';
+      (byCell[key] = byCell[key] || []).push(l);
+    });
+    var html = '';
+    layout.order.forEach(function (c) {
+      var p = layout.pos[c.id];
+      var draining = !!c.evacuating;
+      var starting = startingOn(snap, c.id);
+      var classes = 'silo' + (draining ? ' draining' : '') + (!c.present ? ' absent' : '') + (starting ? ' receiving' : '');
+      var apps = byCell[c.id] || [];
+      var inv = '<div class="inventory">' +
+        (apps.length ? apps.map(function (l) {
+          return '<div>' + esc(l.app || '?') + ' #' + l.idx +
+            ' <span class="st">' + esc(l.state) + '</span></div>';
+        }).join('') : '<div class="st">empty</div>') +
+        '</div>';
+      var remain = draining ? '<div class="evac-tag">DRAINING</div>' : '';
+      var startNum = starting
+        ? '<div class="start-num" title="instances starting on this cell">' + starting + '<small>UP</small></div>'
+        : '';
+      html +=
+        '<div class="' + classes + '" data-cell="' + esc(c.id) + '" style="left:' + p.x + 'px;top:' + p.y + 'px">' +
+          startNum +
+          '<div class="name">' + esc(c.bosh_instance || c.id) + '</div>' +
+          '<div class="meta">AZ ' + esc(c.az || '?') + (c.ip ? ' · ' + esc(c.ip) : '') + (c.present ? '' : ' · GONE') + '</div>' +
+          '<div class="meta">' + esc(shortStem(c.stemcell) || 'stemcell ?') + '</div>' +
+          '<div class="n">' + (c.n_running || 0) + ' RUNNING' + (starting ? ' · ' + starting + ' STARTING' : '') + '</div>' +
+          remain + inv +
+        '</div>';
+    });
+    var inflight = byCell[''] || [];
+    if (inflight.length) {
+      var ip = layout.pos[''];
+      html +=
+        '<div class="silo inflight" data-cell="" style="left:' + ip.x + 'px;top:' + ip.y + 'px">' +
+          '<div class="name">IN FLIGHT</div>' +
+          '<div class="meta">UNCLAIMED</div>' +
+          '<div class="n">' + inflight.length + '</div>' +
+        '</div>';
+    }
+    nodesEl.innerHTML = html;
+  }
+
+  function siloCenter(id) {
+    var el = nodesEl.querySelector('[data-cell="' + cssEsc(id || '') + '"]');
+    var rect = stageEl.getBoundingClientRect();
+    if (el) {
+      var r = el.getBoundingClientRect();
+      return { x: r.left - rect.left + r.width / 2, y: r.top - rect.top + r.height / 2 };
+    }
+    return { x: stageEl.clientWidth * 0.4, y: stageEl.clientHeight * 0.5 };
+  }
+
+  function launchArc(fromId, toId) {
+    var a = siloCenter(fromId);
+    var b = siloCenter(toId);
+    var mx = (a.x + b.x) / 2;
+    var my = (a.y + b.y) / 2;
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    var loft = Math.min(140, 40 + dist * 0.28);
+    var nx = -dy / dist, ny = dx / dist;
+    if (my > stageEl.clientHeight * 0.55) { nx = -nx; ny = -ny; }
+    var cx = mx + nx * loft;
+    var cy = my + ny * loft - 24;
+    var d = 'M ' + a.x + ' ' + a.y + ' Q ' + cx + ' ' + cy + ' ' + b.x + ' ' + b.y;
+    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('class', 'arc');
+    arcsEl.appendChild(path);
+    var len = path.getTotalLength();
+    path.style.strokeDasharray = String(len);
+    path.style.strokeDashoffset = String(len);
+    path.style.transition = 'stroke-dashoffset 1.15s linear';
+    requestAnimationFrame(function () { path.style.strokeDashoffset = '0'; });
+    setTimeout(function () { path.classList.add('done'); }, 1150);
+    var dest = nodesEl.querySelector('[data-cell="' + cssEsc(toId || '') + '"]');
+    if (dest) {
+      dest.classList.add('hit');
+      setTimeout(function () { dest.classList.remove('hit'); }, 900);
+    }
+    setTimeout(function () {
+      path.style.transition = 'opacity 2.2s linear';
+      path.style.opacity = '0';
+    }, 7000);
+    setTimeout(function () { if (path.parentNode) path.parentNode.removeChild(path); }, 9400);
+  }
+
+  function sizeSvg() {
+    arcsEl.setAttribute('viewBox', '0 0 ' + stageEl.clientWidth + ' ' + stageEl.clientHeight);
+    arcsEl.setAttribute('width', stageEl.clientWidth);
+    arcsEl.setAttribute('height', stageEl.clientHeight);
+  }
+
+  function render(snap) {
+    lastFetch = Date.now();
+    lastSnap = snap;
+    modeBadge.textContent = snap.error ? (snap.mode + ' · error') : snap.mode;
+    modeBadge.className = 'badge ' + (snap.error ? 'err' : (snap.mode === 'bosh' ? 'bosh' : 'demo'));
+
+    var byState = { RUNNING: 0, CRASHED: 0, UNCLAIMED: 0, CLAIMED: 0 };
+    (snap.lrps || []).forEach(function (l) { byState[l.state] = (byState[l.state] || 0) + 1; });
+    countsEl.innerHTML = 'RUNNING <b>' + byState.RUNNING + '</b> · STARTING <b>' + (byState.CLAIMED || 0) + '</b> · UNCLAIMED <b>' + byState.UNCLAIMED + '</b> · CRASHED <b>' + byState.CRASHED + '</b>';
+
+    cellLabels = {};
+    (snap.cells || []).forEach(function (c) {
+      cellLabels[c.id] = shortInst(c.bosh_instance || c.id);
+    });
+
+    var layout = layoutCells(snap.cells || []);
+    if (!nodesEl.querySelector('.silo:hover')) {
+      renderSilos(snap, layout);
+    } else {
+      (snap.cells || []).forEach(function (c) {
+        var el = nodesEl.querySelector('[data-cell="' + cssEsc(c.id) + '"]');
+        if (!el) return;
+        var n = startingOn(snap, c.id);
+        el.classList.toggle('receiving', n > 0);
+        var badge = el.querySelector('.start-num');
+        if (n && !badge) {
+          badge = document.createElement('div');
+          badge.className = 'start-num';
+          el.insertBefore(badge, el.firstChild);
+        }
+        if (n && badge) badge.innerHTML = n + '<small>UP</small>';
+        if (!n && badge) badge.parentNode.removeChild(badge);
+        var line = el.querySelector('.n');
+        if (line) line.textContent = (c.n_running || 0) + ' RUNNING' + (n ? ' · ' + n + ' STARTING' : '');
+      });
+    }
+    sizeSvg();
+
+    var moves = snap.moves || [];
+    if (!primed) {
+      moves.forEach(function (m) { seenMoves[moveKey(m)] = 1; });
+      primed = true;
+      moves.slice(0, 6).reverse().forEach(function (m, i) {
+        if (m.from_cell && m.to_cell && m.from_cell !== m.to_cell) {
+          setTimeout(function () { launchArc(m.from_cell, m.to_cell); }, 180 * i);
+        }
+      });
+    } else {
+      moves.slice().reverse().forEach(function (m) {
+        var k = moveKey(m);
+        if (seenMoves[k]) return;
+        seenMoves[k] = 1;
+        if (m.from_cell && m.to_cell && m.from_cell !== m.to_cell) {
+          launchArc(m.from_cell, m.to_cell);
+        }
+      });
+    }
+
+    movesEl.innerHTML = moves.length ? moves.map(function (m) {
+      var t = m.ts ? m.ts.slice(11, 19) : '';
+      return (
+        '<div class="move"><div class="t">' + t + '</div>' +
+        '<div>' + esc(m.app || '?') + ' #' + m.idx + '</div>' +
+        '<div class="path">' + esc(cellLabel(m.from_cell)) + ' → ' + esc(cellLabel(m.to_cell)) + '</div></div>'
+      );
+    }).join('') : '<div class="empty-hint">awaiting evacuation</div>';
+  }
+
+  window.addEventListener('resize', function () {
+    sizeSvg();
+    if (lastSnap) renderSilos(lastSnap, layoutCells(lastSnap.cells || []));
+  });
+
+  function tickAge() {
+    if (!lastFetch) return;
+    ageEl.textContent = 'T+' + Math.round((Date.now() - lastFetch) / 1000) + 's';
+  }
+  setInterval(tickAge, 1000);
+
+  function fetchSnapshot() {
+    fetch('/api/snapshot').then(function (r) { return r.json(); }).then(render).catch(function () {});
+  }
+
+  var usingSSE = false;
+  if (window.EventSource) {
+    try {
+      var es = new EventSource('/api/stream');
+      es.addEventListener('snapshot', function (ev) {
+        usingSSE = true;
+        render(JSON.parse(ev.data));
+      });
+      es.onerror = function () { usingSSE = false; es.close(); startPollingFallback(); };
+    } catch (e) { startPollingFallback(); }
+  } else { startPollingFallback(); }
+
+  var pollHandle = null;
+  function startPollingFallback() {
+    if (pollHandle) return;
+    fetchSnapshot();
+    pollHandle = setInterval(fetchSnapshot, 2000);
+  }
+  setTimeout(function () { if (!usingSSE) startPollingFallback(); }, 4000);
+})();
+</script>
+</body>
+</html>
