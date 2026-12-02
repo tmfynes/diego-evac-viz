@@ -16,7 +16,7 @@ Hosted on basement:
 
 - DEMO (fixture): https://diego-evac-viz.homelab1.fynesy.com/
 - CAPI-only (no SSH): https://diego-evac-capi.homelab1.fynesy.com/ — UPS `cf-api`
-- WebGL 3D DEMO: https://diego-evac-3d.homelab1.fynesy.com/ (`cf push -f manifest-3d.yml`)
+- WebGL 3D (CAPI live): https://diego-evac-3d.homelab1.fynesy.com/ (`cf push -f manifest-3d.yml`, UPS `cf-api`)
 
 ## Run: DEMO mode
 

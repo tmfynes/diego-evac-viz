@@ -7,6 +7,9 @@ applications:
   stack: cflinuxfs4
   buildpacks:
   - python_buildpack
+  services:
+  - cf-api
   env:
     PYTHONUNBUFFERED: "1"
-    DEMO: "1"
+    DIEGO_EVAC_MODE: capi
+    DEMO: "0"
