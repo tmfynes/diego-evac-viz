@@ -339,7 +339,7 @@ function createTower(cell, index, n) {
     map: makeLabelTexture(shortInst(cell.bosh_instance || cell.id), cell.ip || '', '#3dff6a'),
     transparent: true, depthTest: false
   }));
-  sprite.scale.set(5.4, 1.7, 1);
+  sprite.scale.set(9.6, 3.0, 1);
   sprite.position.y = 6.2;
   g.add(pad, shell, wire, voxels, startRing, evacFlame, sprite);
   scene.add(g);
@@ -462,7 +462,7 @@ stage.addEventListener('click', () => {
 
 window.addEventListener('keydown', (e) => {
   if (e.key === 'r' || e.key === 'R') {
-    camera.position.set(0, 22, 36);
+    camera.position.set(16, 14, 28);
     controls.target.set(0, 4, 0);
   }
   if (e.code === 'Space') {
@@ -564,7 +564,7 @@ function animate() {
   const t = clock.elapsedTime;
   if (intro > 0) {
     intro = Math.max(0, intro - dt * 0.35);
-    camera.position.lerp(new THREE.Vector3(0, 22, 36), 0.035);
+    camera.position.lerp(new THREE.Vector3(16, 14, 28), 0.04);
   }
   core.rotation.y += dt * 0.35;
   icoWire.rotation.y -= dt * 0.22;
