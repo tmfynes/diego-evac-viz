@@ -79,7 +79,7 @@ def load_cf_api_creds(vcap_services_json=None):
 class CapiCollector:
     """Poll CAPI process stats; cells are identified by instance `host` IP."""
 
-    def __init__(self, creds=None, timeout=20, workers=16):
+    def __init__(self, creds=None, timeout=45, workers=16):
         self.creds = creds or load_cf_api_creds()
         if not self.creds or not self.creds.get("password"):
             raise RuntimeError("cf-api credentials missing")
@@ -205,6 +205,7 @@ class CapiCollector:
                 "space": space.get("name"),
                 "proc": p.get("type") or "web",
                 "stack": ((app.get("lifecycle") or {}).get("data") or {}).get("stack"),
+                "mem": p.get("memory_in_mb") or 0,
             }
             jobs.append(p["guid"])
 
@@ -221,6 +222,15 @@ class CapiCollector:
                 for r in rows:
                     host = r.get("host") or ""
                     st = r.get("state") or "UNKNOWN"
+                    usage = r.get("usage") if isinstance(r.get("usage"), dict) else {}
+                    mem = info.get("mem") or 0
+                    quota = r.get("mem_quota")
+                    if not mem and isinstance(quota, (int, float)) and quota > 0:
+                        mem = int(quota / (1024 * 1024))
+                    used = None
+                    raw_used = usage.get("mem")
+                    if isinstance(raw_used, (int, float)):
+                        used = int(raw_used / (1024 * 1024))
                     lrps.append(
                         {
                             "pg": info["pg"],
@@ -234,6 +244,8 @@ class CapiCollector:
                             "proc": info["proc"],
                             "addr": host,
                             "stack": info.get("stack"),
+                            "mem": mem,
+                            "mem_used": used,
                         }
                     )
 

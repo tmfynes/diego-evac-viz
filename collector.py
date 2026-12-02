@@ -149,6 +149,7 @@ class DemoCollector:
                     "space": d.get("space"),
                     "proc": d.get("proc"),
                     "addr": a["addr"],
+                    "mem": d.get("mem") or 0,
                 }
             )
 
@@ -335,6 +336,7 @@ class BoshCollector:
                     "space": d.get("space"),
                     "proc": d.get("proc"),
                     "addr": a.get("addr"),
+                    "mem": d.get("mem") or 0,
                 }
             )
 

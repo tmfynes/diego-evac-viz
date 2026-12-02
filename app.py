@@ -112,6 +112,8 @@ class Poller:
                 kc["n_running"] = 0
                 kc["n_starting"] = 0
                 kc["n_other"] = 0
+                kc["mem_mb"] = 0
+                kc["mem_used_mb"] = 0
                 if was_present:
                     kc["evac_until"] = now + EVAC_STICKY_SECONDS
 
@@ -139,6 +141,19 @@ class Poller:
                 )
             self.last_running[key] = cur
 
+        mem_by = {}
+        used_by = {}
+        for l in raw["lrps"]:
+            cid = l.get("cell")
+            if not cid:
+                continue
+            mem_by[cid] = mem_by.get(cid, 0) + int(l.get("mem") or 0)
+            if l.get("mem_used") is not None:
+                used_by[cid] = used_by.get(cid, 0) + int(l.get("mem_used") or 0)
+        for cid, kc in self.known_cells.items():
+            kc["mem_mb"] = mem_by.get(cid, 0)
+            kc["mem_used_mb"] = used_by.get(cid, 0)
+
         cells_out = []
         for cid, kc in self.known_cells.items():
             cells_out.append(
@@ -154,6 +169,8 @@ class Poller:
                     "n_running": kc.get("n_running", 0),
                     "n_starting": kc.get("n_starting", 0),
                     "n_other": kc.get("n_other", 0),
+                    "mem_mb": kc.get("mem_mb", 0),
+                    "mem_used_mb": kc.get("mem_used_mb", 0),
                 }
             )
         cells_out.sort(key=lambda c: (c["bosh_instance"] is None, c["bosh_instance"] or "", c["id"]))
