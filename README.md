@@ -4,17 +4,19 @@ Live visualization of Cloud Foundry Diego **actual LRPs** moving between
 **cells** during a stemcell / compute drain. See `SPEC.md` for the full
 design background (proven against the `om1` foundation on 2026-12-01).
 
-Two UIs share one Flask app and `/api/snapshot` stream:
+Three UIs share one Flask app and `/api/snapshot` stream:
 
 | View | Path | What it shows |
 |------|------|----------------|
-| **Track map** (newer) | `/` | WOPR-style cell silos, evacuation arcs, STARTING counts |
+| **Track map** | `/` | WOPR-style cell silos, evacuation arcs, STARTING counts |
 | **Classic columns** | `/classic` | Per-cell instance chips and a move log |
+| **WebGL 3D** | `/3d` | Three.js holodeck: bloom, cell towers, voxel LRPs, 3D evac beams |
 
 Hosted on basement:
 
 - DEMO (fixture): https://diego-evac-viz.homelab1.fynesy.com/
 - CAPI-only (no SSH): https://diego-evac-capi.homelab1.fynesy.com/ — UPS `cf-api`
+- WebGL 3D DEMO: https://diego-evac-3d.homelab1.fynesy.com/ (`cf push -f manifest-3d.yml`)
 
 ## Run: DEMO mode
 
@@ -29,7 +31,7 @@ pip install -r requirements.txt
 DEMO=1 PORT=8080 python app.py
 ```
 
-Open http://localhost:8080 (track map) or http://localhost:8080/classic (column view).
+Open http://localhost:8080 (track map), http://localhost:8080/classic (column view), or http://localhost:8080/3d (WebGL).
 `/api/snapshot` returns the full JSON snapshot, `/api/stream` is the SSE feed.
 
 ## Run: LIVE_BOSH mode

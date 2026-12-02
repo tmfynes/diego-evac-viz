@@ -197,6 +197,8 @@ def index():
     host = (request.host or "").split(":")[0]
     if host.startswith("diego-evac-classic"):
         return send_from_directory(app.static_folder, "classic.html")
+    if host.startswith("diego-evac-3d"):
+        return send_from_directory(app.static_folder, "3d.html")
     return send_from_directory(app.static_folder, "index.html")
 
 
@@ -208,6 +210,11 @@ def classic():
 @app.route("/track")
 def track():
     return send_from_directory(app.static_folder, "index.html")
+
+
+@app.route("/3d")
+def webgl3d():
+    return send_from_directory(app.static_folder, "3d.html")
 
 
 @app.route("/health")
