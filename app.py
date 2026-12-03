@@ -26,12 +26,13 @@ def _now_iso():
 def choose_mode():
     if os.environ.get("DEMO") == "1":
         return "demo"
-    if os.environ.get("DIEGO_EVAC_MODE") == "capi" or load_cf_api_creds():
-        return "capi"
+    # Explicit bosh must win over CF_API in the process env (Hermes .env).
     if os.environ.get("DIEGO_EVAC_MODE") == "bosh" and all(
         os.environ.get(v) for v in ("BOSH_ENVIRONMENT", "BOSH_CLIENT", "BOSH_CLIENT_SECRET")
     ):
         return "bosh"
+    if os.environ.get("DIEGO_EVAC_MODE") == "capi" or load_cf_api_creds():
+        return "capi"
     return "demo"
 
 
